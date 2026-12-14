@@ -14,10 +14,11 @@ Intended behaviour
 - Predbat Load calculations will include the predicted ASHP load from this integration: use plan debug mode and Xload kwh column to see it.
 
 Install:
-Load the code into  
+1. Load the code into  
 config/custom-components/ashp-curve-fit
 and reload... should get a new integration.
-
+2. Configure predbat to use it
+   
 See
 - dashboards/ashp-dashboard.yaml for example HA dashboard to visually show what its calculating and doing
 - predbat/apps.yaml for apps.yaml config additions.
