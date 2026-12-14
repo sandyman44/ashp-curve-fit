@@ -8,21 +8,26 @@ from homeassistant.helpers import selector
 
 from .const import (
     CONF_ENERGY_ENTITY,
+    CONF_EXCLUDED_END_HOUR,
+    CONF_EXCLUDED_START_HOUR,
     CONF_LOOKBACK_DAYS,
     CONF_MIN_SAMPLES,
     CONF_TEMP_ENTITY,
     CONF_WEATHER_ENTITY,
     DEFAULT_ENERGY_ENTITY,
+    DEFAULT_EXCLUDED_END_HOUR,
+    DEFAULT_EXCLUDED_START_HOUR,
     DEFAULT_LOOKBACK_DAYS,
     DEFAULT_MIN_SAMPLES,
     DEFAULT_TEMP_ENTITY,
     DEFAULT_WEATHER_ENTITY,
     DOMAIN,
+    INTEGRATION_NAME,
 )
 
 
 class AshpCurveFitConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Handle a config flow for ASHP Daily Curve Fit."""
+    """Handle a config flow for ASHP Curve Fit."""
 
     VERSION = 1
 
@@ -31,7 +36,7 @@ class AshpCurveFitConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         config_entry: config_entries.ConfigEntry,
     ) -> AshpCurveFitOptionsFlow:
         """Create the options flow."""
-        return AshpCurveFitOptionsFlow(config_entry)
+        return AshpCurveFitOptionsFlow()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -42,7 +47,7 @@ class AshpCurveFitConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             )
             self._abort_if_unique_id_configured()
             return self.async_create_entry(
-                title="ASHP Daily Curve Fit",
+                title=INTEGRATION_NAME,
                 data=user_input,
             )
 
@@ -76,10 +81,7 @@ class AshpCurveFitConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class AshpCurveFitOptionsFlow(config_entries.OptionsFlow):
-    """Configure forecast options for ASHP Daily Curve Fit."""
-
-    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
-        self.config_entry = config_entry
+    """Configure ASHP Curve Fit options."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -90,6 +92,28 @@ class AshpCurveFitOptionsFlow(config_entries.OptionsFlow):
         schema = vol.Schema(
             {
                 vol.Required(
+                    CONF_ENERGY_ENTITY,
+                    default=self.config_entry.options.get(
+                        CONF_ENERGY_ENTITY,
+                        self.config_entry.data.get(
+                            CONF_ENERGY_ENTITY, DEFAULT_ENERGY_ENTITY
+                        ),
+                    ),
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="sensor")
+                ),
+                vol.Required(
+                    CONF_TEMP_ENTITY,
+                    default=self.config_entry.options.get(
+                        CONF_TEMP_ENTITY,
+                        self.config_entry.data.get(
+                            CONF_TEMP_ENTITY, DEFAULT_TEMP_ENTITY
+                        ),
+                    ),
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="sensor")
+                ),
+                vol.Required(
                     CONF_WEATHER_ENTITY,
                     default=self.config_entry.options.get(
                         CONF_WEATHER_ENTITY,
@@ -99,6 +123,58 @@ class AshpCurveFitOptionsFlow(config_entries.OptionsFlow):
                     ),
                 ): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="weather")
+                ),
+                vol.Required(
+                    CONF_LOOKBACK_DAYS,
+                    default=self.config_entry.options.get(
+                        CONF_LOOKBACK_DAYS,
+                        self.config_entry.data.get(
+                            CONF_LOOKBACK_DAYS, DEFAULT_LOOKBACK_DAYS
+                        ),
+                    ),
+                ): selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=1,
+                        max=365,
+                        step=1,
+                        mode=selector.NumberSelectorMode.BOX,
+                    )
+                ),
+                vol.Required(
+                    CONF_MIN_SAMPLES,
+                    default=self.config_entry.options.get(
+                        CONF_MIN_SAMPLES,
+                        self.config_entry.data.get(
+                            CONF_MIN_SAMPLES, DEFAULT_MIN_SAMPLES
+                        ),
+                    ),
+                ): selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=2,
+                        max=500,
+                        step=1,
+                        mode=selector.NumberSelectorMode.BOX,
+                    )
+                ),
+                vol.Required(
+                    CONF_EXCLUDED_START_HOUR,
+                    default=self.config_entry.options.get(
+                        CONF_EXCLUDED_START_HOUR, DEFAULT_EXCLUDED_START_HOUR
+                    ),
+                ): selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=0, max=23, step=1, mode=selector.NumberSelectorMode.BOX
+                    )
+                ),
+                vol.Required(
+                    CONF_EXCLUDED_END_HOUR,
+                    default=self.config_entry.options.get(
+                        CONF_EXCLUDED_END_HOUR, DEFAULT_EXCLUDED_END_HOUR
+                    ),
+                ): selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=0, max=23, step=1, mode=selector.NumberSelectorMode.BOX
+                    )
                 ),
             }
         )

@@ -1,0 +1,37 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "ASHP Curve Fit",
+        "description": "Configure the heat pump energy, outdoor temperature, and weather forecast sensors.",
+        "data": {
+          "energy_entity": "Daily kWh Utility Meter",
+          "temp_entity": "Outdoor Temperature Sensor",
+          "weather_entity": "Weather Forecast Entity",
+          "lookback_days": "History Lookback (Days)",
+          "min_samples": "Minimum Valid Hours"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "ASHP Curve Fit",
+        "data": {
+          "energy_entity": "Daily kWh Utility Meter",
+          "temp_entity": "Outdoor Temperature Sensor",
+          "weather_entity": "Weather Forecast Entity",
+          "lookback_days": "History Lookback (Days)",
+          "min_samples": "Minimum Valid Hours",
+          "excluded_start_hour": "First hour to exclude (00–23)",
+          "excluded_end_hour": "Last hour to exclude (00–23; excludes HH:00–HH:59)"
+        },
+        "data_description": {
+          "excluded_start_hour": "To exclude an overnight setback window from the historical curve calculation, enter the first and last hours of that window in the fields below.",
+          "excluded_end_hour": "The selected hour is excluded in full, from HH:00 through HH:59. For example, 03 excludes 03:00–03:59."
+        }
+      }
+    }
+  }
+}

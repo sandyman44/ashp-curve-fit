@@ -15,10 +15,14 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_ENERGY_ENTITY,
+    CONF_EXCLUDED_END_HOUR,
+    CONF_EXCLUDED_START_HOUR,
     CONF_LOOKBACK_DAYS,
     CONF_MIN_SAMPLES,
     CONF_TEMP_ENTITY,
     DEFAULT_ENERGY_ENTITY,
+    DEFAULT_EXCLUDED_END_HOUR,
+    DEFAULT_EXCLUDED_START_HOUR,
     DEFAULT_MIN_SAMPLES,
     DEFAULT_TEMP_ENTITY,
     UPDATE_INTERVAL,
@@ -31,17 +35,19 @@ DEFAULT_LONG_TERM_LOOKBACK_DAYS = 365
 # Hour bucket key: (YYYY, MM, DD, HH) in local time
 HourBucket = tuple[int, int, int, int]
 
-# Exclude 23:00-03:59 buckets so the 23:30-03:30 window is completely excluded
-EXCLUDED_HOURS: set[int] = {23, 0, 1, 2, 3}
-
-
 def _to_hour_bucket(dt_utc: datetime) -> HourBucket:
     local_dt = dt_util.as_local(dt_utc)
     return (local_dt.year, local_dt.month, local_dt.day, local_dt.hour)
 
 
-def _is_allowed_bucket(bucket: HourBucket) -> bool:
-    return bucket[3] not in EXCLUDED_HOURS
+def _is_allowed_bucket(bucket: HourBucket, start_hour: int, end_hour: int) -> bool:
+    """Return whether an hour bucket is outside the inclusive excluded period."""
+    hour = bucket[3]
+    if start_hour <= end_hour:
+        is_excluded = start_hour <= hour <= end_hour
+    else:
+        is_excluded = hour >= start_hour or hour <= end_hour
+    return not is_excluded
 
 
 def _format_bucket(bucket: HourBucket) -> str:
@@ -195,17 +201,27 @@ class AshpCurveFitCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=UPDATE_INTERVAL,
         )
         self.entry = entry
-        self.energy_entity: str = entry.data.get(
-            CONF_ENERGY_ENTITY, DEFAULT_ENERGY_ENTITY
+        self.energy_entity: str = entry.options.get(
+            CONF_ENERGY_ENTITY,
+            entry.data.get(CONF_ENERGY_ENTITY, DEFAULT_ENERGY_ENTITY),
         )
-        self.temp_entity: str = entry.data.get(
-            CONF_TEMP_ENTITY, DEFAULT_TEMP_ENTITY
+        self.temp_entity: str = entry.options.get(
+            CONF_TEMP_ENTITY,
+            entry.data.get(CONF_TEMP_ENTITY, DEFAULT_TEMP_ENTITY),
         )
-        self.lookback_days: int = entry.data.get(
-            CONF_LOOKBACK_DAYS, DEFAULT_LONG_TERM_LOOKBACK_DAYS
+        self.lookback_days: int = entry.options.get(
+            CONF_LOOKBACK_DAYS,
+            entry.data.get(CONF_LOOKBACK_DAYS, DEFAULT_LONG_TERM_LOOKBACK_DAYS),
         )
-        self.min_samples: int = entry.data.get(
-            CONF_MIN_SAMPLES, DEFAULT_MIN_SAMPLES
+        self.min_samples: int = entry.options.get(
+            CONF_MIN_SAMPLES,
+            entry.data.get(CONF_MIN_SAMPLES, DEFAULT_MIN_SAMPLES),
+        )
+        self.excluded_start_hour: int = entry.options.get(
+            CONF_EXCLUDED_START_HOUR, DEFAULT_EXCLUDED_START_HOUR
+        )
+        self.excluded_end_hour: int = entry.options.get(
+            CONF_EXCLUDED_END_HOUR, DEFAULT_EXCLUDED_END_HOUR
         )
 
     async def _async_update_data(self) -> dict[str, Any]:
@@ -240,7 +256,9 @@ class AshpCurveFitCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ys: list[float] = []
 
         for bucket in sorted(set(energy_by_hour) & set(temp_by_hour)):
-            if not _is_allowed_bucket(bucket):
+            if not _is_allowed_bucket(
+                bucket, self.excluded_start_hour, self.excluded_end_hour
+            ):
                 continue
             kwh = energy_by_hour[bucket]
             if kwh <= 0.001:
@@ -330,7 +348,9 @@ class AshpCurveFitCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if dt_start is None:
                 continue
             bucket = _to_hour_bucket(dt_start)
-            if not _is_allowed_bucket(bucket):
+            if not _is_allowed_bucket(
+                bucket, self.excluded_start_hour, self.excluded_end_hour
+            ):
                 continue
             change_val = _parse_float(row.get("change"))
             state_val = _parse_float(row.get("state"))
@@ -370,7 +390,9 @@ class AshpCurveFitCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if val is None or last_updated is None:
                 continue
             bucket = _to_hour_bucket(last_updated)
-            if not _is_allowed_bucket(bucket):
+            if not _is_allowed_bucket(
+                bucket, self.excluded_start_hour, self.excluded_end_hour
+            ):
                 continue
             per_hour_temps[bucket].append(val)
 
@@ -391,7 +413,9 @@ class AshpCurveFitCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if dt_start is None:
                 continue
             bucket = _to_hour_bucket(dt_start)
-            if not _is_allowed_bucket(bucket):
+            if not _is_allowed_bucket(
+                bucket, self.excluded_start_hour, self.excluded_end_hour
+            ):
                 continue
             mean_val = _parse_float(row.get("mean"))
             if mean_val is not None:
