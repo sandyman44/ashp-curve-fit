@@ -201,17 +201,21 @@ class AshpCurveFitCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=UPDATE_INTERVAL,
         )
         self.entry = entry
-        self.energy_entity: str = entry.data.get(
-            CONF_ENERGY_ENTITY, DEFAULT_ENERGY_ENTITY
+        self.energy_entity: str = entry.options.get(
+            CONF_ENERGY_ENTITY,
+            entry.data.get(CONF_ENERGY_ENTITY, DEFAULT_ENERGY_ENTITY),
         )
-        self.temp_entity: str = entry.data.get(
-            CONF_TEMP_ENTITY, DEFAULT_TEMP_ENTITY
+        self.temp_entity: str = entry.options.get(
+            CONF_TEMP_ENTITY,
+            entry.data.get(CONF_TEMP_ENTITY, DEFAULT_TEMP_ENTITY),
         )
-        self.lookback_days: int = entry.data.get(
-            CONF_LOOKBACK_DAYS, DEFAULT_LONG_TERM_LOOKBACK_DAYS
+        self.lookback_days: int = entry.options.get(
+            CONF_LOOKBACK_DAYS,
+            entry.data.get(CONF_LOOKBACK_DAYS, DEFAULT_LONG_TERM_LOOKBACK_DAYS),
         )
-        self.min_samples: int = entry.data.get(
-            CONF_MIN_SAMPLES, DEFAULT_MIN_SAMPLES
+        self.min_samples: int = entry.options.get(
+            CONF_MIN_SAMPLES,
+            entry.data.get(CONF_MIN_SAMPLES, DEFAULT_MIN_SAMPLES),
         )
         self.excluded_start_hour: int = entry.options.get(
             CONF_EXCLUDED_START_HOUR, DEFAULT_EXCLUDED_START_HOUR

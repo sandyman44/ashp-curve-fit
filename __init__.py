@@ -8,7 +8,13 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry
 
-from .const import CONF_WEATHER_ENTITY, DEFAULT_WEATHER_ENTITY, DOMAIN, PLATFORMS
+from .const import (
+    CONF_WEATHER_ENTITY,
+    DEFAULT_WEATHER_ENTITY,
+    DOMAIN,
+    INTEGRATION_NAME,
+    PLATFORMS,
+)
 from .coordinator import AshpCurveFitCoordinator
 from .forecast_coordinator import AshpForecastCoordinator
 
@@ -30,7 +36,10 @@ type AshpCurveFitConfigEntry = ConfigEntry[AshpCurveFitRuntimeData]
 async def async_setup_entry(
     hass: HomeAssistant, entry: AshpCurveFitConfigEntry
 ) -> bool:
-    """Set up ASHP Daily Curve Fit from a config entry."""
+    """Set up ASHP Curve Fit from a config entry."""
+    if entry.title == "ASHP Daily Curve Fit":
+        hass.config_entries.async_update_entry(entry, title=INTEGRATION_NAME)
+
     model_coordinator = AshpCurveFitCoordinator(hass, entry)
     await model_coordinator.async_config_entry_first_refresh()
 

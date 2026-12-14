@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "ASHP Daily Curve Fit",
+        "title": "ASHP Curve Fit",
         "description": "Configure the heat pump energy, outdoor temperature, and weather forecast sensors.",
         "data": {
           "energy_entity": "Daily kWh Utility Meter",
@@ -17,9 +17,13 @@
   "options": {
     "step": {
       "init": {
-        "title": "ASHP Daily Curve Fit",
+        "title": "ASHP Curve Fit",
         "data": {
+          "energy_entity": "Daily kWh Utility Meter",
+          "temp_entity": "Outdoor Temperature Sensor",
           "weather_entity": "Weather Forecast Entity",
+          "lookback_days": "History Lookback (Days)",
+          "min_samples": "Minimum Valid Hours",
           "excluded_start_hour": "First excluded hour (0–23)",
           "excluded_end_hour": "Last excluded hour (0–23)"
         }

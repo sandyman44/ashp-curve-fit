@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 DOMAIN = "ashp_curve_fit"
+INTEGRATION_NAME = "ASHP Curve Fit"
 PLATFORMS = ["sensor"]
 
 CONF_ENERGY_ENTITY = "energy_entity"

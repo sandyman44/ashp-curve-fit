@@ -1,6 +1,6 @@
 {
   "domain": "ashp_curve_fit",
-  "name": "ASHP Daily Curve Fit",
+  "name": "ASHP Curve Fit",
   "codeowners": [],
   "config_flow": true,
   "dependencies": ["recorder", "weather"],
