@@ -133,7 +133,9 @@ class AshpForecastSensor(
         suffix = "24h_cumulative" if cumulative else "24h"
         self._attr_unique_id = f"{entry.entry_id}_predicted_load_{suffix}"
         self._attr_name = (
-            "Predicted Load 24h Cumulative" if cumulative else "Predicted Load 24h"
+            "ASHP Predicted Load 48h Cumulative"
+            if cumulative
+            else "ASHP Predicted Load 48h"
         )
 
     def _predictions(self) -> list[dict[str, Any]] | None:

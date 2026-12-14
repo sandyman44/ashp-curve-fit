@@ -1,14 +1,18 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
 from typing import Callable
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry
 
-from .const import CONF_WEATHER_ENTITY, DEFAULT_WEATHER_ENTITY, PLATFORMS
+from .const import CONF_WEATHER_ENTITY, DEFAULT_WEATHER_ENTITY, DOMAIN, PLATFORMS
 from .coordinator import AshpCurveFitCoordinator
 from .forecast_coordinator import AshpForecastCoordinator
+
+_LOGGER = logging.getLogger(__name__)
 
 
 @dataclass
@@ -45,8 +49,43 @@ async def async_setup_entry(
         model_coordinator, forecast_coordinator, unsubscribe_model_listener
     )
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    _migrate_forecast_entity_ids(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+def _migrate_forecast_entity_ids(
+    hass: HomeAssistant, entry: AshpCurveFitConfigEntry
+) -> None:
+    """Rename the forecast entities from their old 24-hour IDs."""
+    registry = entity_registry.async_get(hass)
+    entity_ids = (
+        (
+            f"{entry.entry_id}_predicted_load_24h",
+            "sensor.predicted_load_24h",
+            "sensor.ashp_predicted_load_48h",
+        ),
+        (
+            f"{entry.entry_id}_predicted_load_24h_cumulative",
+            "sensor.predicted_load_24h_cumulative",
+            "sensor.ashp_predicted_load_48h_cumulative",
+        ),
+    )
+
+    for unique_id, old_entity_id, new_entity_id in entity_ids:
+        registered_entity_id = registry.async_get_entity_id(
+            "sensor", DOMAIN, unique_id
+        )
+        if registered_entity_id != old_entity_id:
+            continue
+        if registry.async_get(new_entity_id) is not None:
+            _LOGGER.warning(
+                "Could not rename %s to %s because that entity ID is already in use",
+                old_entity_id,
+                new_entity_id,
+            )
+            continue
+        registry.async_update_entity(old_entity_id, new_entity_id=new_entity_id)
 
 
 async def _async_update_listener(
