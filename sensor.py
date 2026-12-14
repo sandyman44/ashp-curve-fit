@@ -2,14 +2,24 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.sensor import SensorEntity, SensorStateClass
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorStateClass,
+)
 from homeassistant.const import UnitOfEnergy
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import AshpCurveFitConfigEntry
-from .coordinator import AshpCurveFitCoordinator, _parse_float, predict_kwh
+from .coordinator import (
+    AshpCurveFitCoordinator,
+    _parse_float,
+    _predict_kwh_unrounded,
+    predict_kwh,
+)
+from .forecast_coordinator import AshpForecastCoordinator
 
 
 async def async_setup_entry(
@@ -18,7 +28,23 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the ASHP hourly curve fit sensor."""
-    async_add_entities([AshpCurveFitSensor(entry.runtime_data, entry)])
+    async_add_entities(
+        [
+            AshpCurveFitSensor(entry.runtime_data.model, entry),
+            AshpForecastSensor(
+                entry.runtime_data.model,
+                entry.runtime_data.forecast,
+                entry,
+                cumulative=False,
+            ),
+            AshpForecastSensor(
+                entry.runtime_data.model,
+                entry.runtime_data.forecast,
+                entry,
+                cumulative=True,
+            ),
+        ]
+    )
 
 
 class AshpCurveFitSensor(
@@ -80,3 +106,105 @@ class AshpCurveFitSensor(
             "quadratic_r_squared": quad.get("r_squared"),
             "recent_paired_hours": data.get("points", []),
         }
+
+
+class AshpForecastSensor(
+    CoordinatorEntity[AshpForecastCoordinator], SensorEntity
+):
+    """Sensor showing predicted heat-pump load over the weather forecast."""
+
+    _attr_has_entity_name = True
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_icon = "mdi:heat-pump"
+
+    def __init__(
+        self,
+        model_coordinator: AshpCurveFitCoordinator,
+        forecast_coordinator: AshpForecastCoordinator,
+        entry: AshpCurveFitConfigEntry,
+        *,
+        cumulative: bool,
+    ) -> None:
+        super().__init__(forecast_coordinator)
+        self.model_coordinator = model_coordinator
+        self.cumulative = cumulative
+        suffix = "24h_cumulative" if cumulative else "24h"
+        self._attr_unique_id = f"{entry.entry_id}_predicted_load_{suffix}"
+        self._attr_name = (
+            "ASHP Predicted Load 48h Cumulative"
+            if cumulative
+            else "ASHP Predicted Load 48h"
+        )
+
+    def _predictions(self) -> list[dict[str, Any]] | None:
+        model_data = self.model_coordinator.data
+        if not model_data or model_data.get("status") != "ok":
+            return None
+
+        forecasts = (self.coordinator.data or {}).get("forecast", [])
+        predictions = []
+        for item in forecasts:
+            if not isinstance(item, dict):
+                continue
+            temperature = _parse_float(item.get("temperature"))
+            if temperature is None:
+                continue
+            prediction = _predict_kwh_unrounded(model_data, temperature)
+            if prediction is None:
+                continue
+            predictions.append(
+                {
+                    "datetime": _format_forecast_datetime(item.get("datetime")),
+                    "temp_c": temperature,
+                    "kwh": prediction,
+                }
+            )
+        return predictions
+
+    @property
+    def native_value(self) -> float | None:
+        predictions = self._predictions()
+        if predictions is None:
+            return None
+        return round(sum(item["kwh"] for item in predictions), 2)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        predictions = self._predictions()
+        if predictions is None:
+            return {"hourly_predictions": [], "results": {}}
+
+        hourly_predictions = [
+            {
+                "datetime": item["datetime"],
+                "temp_c": item["temp_c"],
+                "kwh": round(item["kwh"], 3),
+            }
+            for item in predictions
+            if item["datetime"] is not None
+        ]
+        results: dict[str, float] = {}
+        cumulative_total = 0.0
+        for item in predictions:
+            if item["datetime"] is None:
+                continue
+            if self.cumulative:
+                cumulative_total += item["kwh"]
+                results[item["datetime"]] = round(cumulative_total, 3)
+            else:
+                results[item["datetime"]] = round(item["kwh"], 3)
+
+        return {
+            "hourly_predictions": hourly_predictions,
+            "results": results,
+        }
+
+
+def _format_forecast_datetime(value: Any) -> str | None:
+    if value is None:
+        return None
+    if hasattr(value, "isoformat"):
+        return value.isoformat()
+    return str(value)

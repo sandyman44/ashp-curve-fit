@@ -166,18 +166,22 @@ def _fit_quadratic(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
     }
 
 
-def predict_kwh(model_data: dict[str, Any], temp_c: float) -> float | None:
-    """Predict hourly kWh for a given outdoor temperature."""
+def _predict_kwh_unrounded(model_data: dict[str, Any], temp_c: float) -> float | None:
+    """Predict hourly kWh without rounding for a given outdoor temperature."""
     model_type = model_data.get("model_type")
     if model_type == "quadratic" and model_data.get("quadratic"):
         q = model_data["quadratic"]
-        val = q["a"] * (temp_c**2) + q["b"] * temp_c + q["c"]
-        return round(max(0.0, val), 3)
+        return max(0.0, q["a"] * (temp_c**2) + q["b"] * temp_c + q["c"])
     if model_type == "linear" and model_data.get("linear"):
         ln = model_data["linear"]
-        val = ln["slope"] * temp_c + ln["intercept"]
-        return round(max(0.0, val), 3)
+        return max(0.0, ln["slope"] * temp_c + ln["intercept"])
     return None
+
+
+def predict_kwh(model_data: dict[str, Any], temp_c: float) -> float | None:
+    """Predict hourly kWh for a given outdoor temperature."""
+    prediction = _predict_kwh_unrounded(model_data, temp_c)
+    return round(prediction, 3) if prediction is not None else None
 
 
 class AshpCurveFitCoordinator(DataUpdateCoordinator[dict[str, Any]]):
