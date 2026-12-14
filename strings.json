@@ -27,6 +27,9 @@
           "min_samples": "Minimum Valid Hours",
           "excluded_start_hour": "First hour to exclude (00–23)",
           "excluded_end_hour": "Last hour to exclude (00–23; excludes HH:00–HH:59)"
+        },
+        "data_description": {
+          "excluded_end_hour": "The selected hour is excluded in full, from HH:00 through HH:59. For example, 03 excludes 03:00–03:59."
         }
       }
     }
