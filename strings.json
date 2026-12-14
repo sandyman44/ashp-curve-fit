@@ -26,7 +26,7 @@
           "lookback_days": "History Lookback (Days)",
           "min_samples": "Minimum Valid Hours",
           "excluded_start_hour": "First hour to exclude (00–23)",
-          "excluded_end_hour": "Last hour to exclude (00–23, inclusive)"
+          "excluded_end_hour": "Last hour to exclude (00–23; excludes HH:00–HH:59)"
         }
       }
     }
