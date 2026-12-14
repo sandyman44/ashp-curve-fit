@@ -1,0 +1,13 @@
+# Predbat config to support this integration:
+
+# load ML
+  load_forecast:
+    - sensor.ashp_predicted_load_48h_cumulative$results
+  load_forecast_only: false
+  load_ml_enable: true
+  load_ml_source: true
+
+# car
+  car_charging_energy:
+# add to what ever cars you have, another fake car. This one has to be the name of the utility meter that tracks your ashp's daily energy usage
+  -  sensor.ashp_input_daily_electrical_energy
