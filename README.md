@@ -12,3 +12,12 @@ this integrations expects HA to have available
 Intended behaviour
 - Load ML calculations will no longer includedASHP load: LoadML numbers  will go down compared to any values that you have that include ASHP data. Load ML now tracks "everything but the ASHP and the cars"
 - Predbat Load calculations will include the predicted ASHP load: use plan debug mode and Xload kwh column to see it.
+
+Install:
+Load the code into  
+config/custom-components/ashp-curve-fit
+and reload... should get a new integration.
+
+See
+- dashboards/ashp-dashboard.yaml for example HA dashboard to visually show what its calculating and doing
+- predbat/apps.yaml for apps.yaml config additions.
