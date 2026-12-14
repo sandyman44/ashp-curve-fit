@@ -12,14 +12,16 @@
           "min_samples": "Minimum Valid Hours"
         }
       }
-    },
-    "options": {
-      "step": {
-        "init": {
-          "title": "ASHP Daily Curve Fit",
-          "data": {
-            "weather_entity": "Weather Forecast Entity"
-          }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "ASHP Daily Curve Fit",
+        "data": {
+          "weather_entity": "Weather Forecast Entity",
+          "excluded_start_hour": "First excluded hour (0–23)",
+          "excluded_end_hour": "Last excluded hour (0–23)"
         }
       }
     }
