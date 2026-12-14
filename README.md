@@ -1,24 +1,36 @@
-Basic HA integration for the following purpose:
+# Basic HA integration for the following purpose:
 1. Read historical heat pump energy consumption and outside temperature data
 2. calculate a best fit curve and maintain that curve as more samples are added
 3. build a sensor that predicts the ashp energy usage over the next 48hrs, based on the historical data and the weather forecast
 4. make this available to predbat
 5. display what its doing in a HA dashboard
 
-this integrations expects HA to have available
-- a sensor recording outside temperature (how you do this is up to you...) mine comes from the heat pump itself) and
+this integrations expects HA to have available the following
+- a sensor recording outside temperature 
 - a utility meter recording "the electrical energy in kwh used by the heat pump" which resets to 0 at midnight
 
-Intended behaviour
+how you do this is up to you... please do not ask.
+
+Mine happen to be polled from what was originally an open-energy-monitor setup:
+- SDM120 Modbus electricity meter sitting on the ASHP's circuit by an ESP32 with a modbus interface
+- The heat pumps own temperature sensor (by the same modbus setup).
+  
+   how do to this is outside of scope of this integration, do not ask here.
+
+# Intended behaviour
 - Load ML calculations will no longer include ASHP load: LoadML numbers  will go down compared to any values that you had previously that include ASHP data. Load ML now tracks "everything but the ASHP and the cars"
 - Predbat Load calculations will include the predicted ASHP load from this integration: use plan debug mode and Xload kwh column to see it.
 
-Install:
+# Install
 1. Load the code into  
 config/custom-components/ashp-curve-fit
 and reload... should get a new integration.
 2. Configure predbat to use it
    
-See
+    see predbat/apps.yaml in this repo for apps.yaml config additions.   
+
+3. reload HA and predbat
+
+# Also
 - dashboards/ashp-dashboard.yaml for example HA dashboard to visually show what its calculating and doing
-- predbat/apps.yaml for apps.yaml config additions.
+
