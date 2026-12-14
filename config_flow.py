@@ -11,10 +11,12 @@ from .const import (
     CONF_LOOKBACK_DAYS,
     CONF_MIN_SAMPLES,
     CONF_TEMP_ENTITY,
+    CONF_WEATHER_ENTITY,
     DEFAULT_ENERGY_ENTITY,
     DEFAULT_LOOKBACK_DAYS,
     DEFAULT_MIN_SAMPLES,
     DEFAULT_TEMP_ENTITY,
+    DEFAULT_WEATHER_ENTITY,
     DOMAIN,
 )
 
@@ -23,6 +25,13 @@ class AshpCurveFitConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for ASHP Daily Curve Fit."""
 
     VERSION = 1
+
+    @staticmethod
+    def async_get_options_flow(
+        config_entry: config_entries.ConfigEntry,
+    ) -> AshpCurveFitOptionsFlow:
+        """Create the options flow."""
+        return AshpCurveFitOptionsFlow(config_entry)
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -49,6 +58,11 @@ class AshpCurveFitConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 ): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="sensor")
                 ),
+                vol.Required(
+                    CONF_WEATHER_ENTITY, default=DEFAULT_WEATHER_ENTITY
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="weather")
+                ),
                 vol.Optional(
                     CONF_LOOKBACK_DAYS, default=DEFAULT_LOOKBACK_DAYS
                 ): vol.All(vol.Coerce(int), vol.Range(min=1, max=365)),
@@ -59,3 +73,33 @@ class AshpCurveFitConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
         return self.async_show_form(step_id="user", data_schema=schema)
+
+
+class AshpCurveFitOptionsFlow(config_entries.OptionsFlow):
+    """Configure forecast options for ASHP Daily Curve Fit."""
+
+    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
+        self.config_entry = config_entry
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_WEATHER_ENTITY,
+                    default=self.config_entry.options.get(
+                        CONF_WEATHER_ENTITY,
+                        self.config_entry.data.get(
+                            CONF_WEATHER_ENTITY, DEFAULT_WEATHER_ENTITY
+                        ),
+                    ),
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="weather")
+                ),
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema)
