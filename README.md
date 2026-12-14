@@ -1,9 +1,9 @@
 # Basic HA integration for the following purpose:
 1. Read historical heat pump energy consumption and outside temperature data
-2. calculate a best fit curve and maintain that curve as more samples are added
-3. build a sensor that predicts the ashp energy usage over the next 48hrs, based on the historical data and the weather forecast
-4. make this available to predbat
-5. display what its doing in a HA dashboard
+2. Calculate a best fit curve and maintain that curve as more samples are added. By design any hourly reading with a heatpump energy consumption of 0, (it was off, for whatever reason) is excluded from the best fit.
+3. Build a sensor that predicts the ashp energy usage over the next 48hrs, based on the historical data and the weather forecast
+4. Make this available to predbat
+5. Display what its doing in a HA dashboard
 
 this integrations expects HA to have available the following
 - a sensor recording outside temperature 
@@ -20,6 +20,8 @@ Mine happen to be polled from what was originally an open-energy-monitor setup:
 # Intended behaviour
 - Load ML calculations will no longer include ASHP load: LoadML numbers  will go down compared to any values that you had previously that include ASHP data. Load ML now tracks "everything but the ASHP and the cars"
 - Predbat Load calculations will include the predicted ASHP load from this integration: use plan debug mode and Xload kwh column to see it.
+
+
 
 # Install
 1. Load the code into  
