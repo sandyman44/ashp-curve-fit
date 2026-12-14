@@ -10,8 +10,8 @@ this integrations expects HA to have available
 - a utility meter recording "the electrical energy in kwh used by the heat pump" which resets to 0 at midnight
 
 Intended behaviour
-- Load ML calculations will no longer includedASHP load: LoadML numbers  will go down compared to any values that you have that include ASHP data. Load ML now tracks "everything but the ASHP and the cars"
-- Predbat Load calculations will include the predicted ASHP load: use plan debug mode and Xload kwh column to see it.
+- Load ML calculations will no longer include ASHP load: LoadML numbers  will go down compared to any values that you had previously that include ASHP data. Load ML now tracks "everything but the ASHP and the cars"
+- Predbat Load calculations will include the predicted ASHP load from this integration: use plan debug mode and Xload kwh column to see it.
 
 Install:
 Load the code into  
