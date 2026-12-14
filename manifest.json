@@ -4,7 +4,7 @@
   "codeowners": [],
   "config_flow": true,
   "dependencies": ["recorder", "weather"],
-  "integration_type": "helper",
+  "integration_type": "hub",
   "iot_class": "calculated",
   "version": "0.1.0"
 }
