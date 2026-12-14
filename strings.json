@@ -18,14 +18,15 @@
     "step": {
       "init": {
         "title": "ASHP Curve Fit",
+        "description": "Both selected hours are excluded in full. For example, 03 excludes 03:00–03:59.",
         "data": {
           "energy_entity": "Daily kWh Utility Meter",
           "temp_entity": "Outdoor Temperature Sensor",
           "weather_entity": "Weather Forecast Entity",
           "lookback_days": "History Lookback (Days)",
           "min_samples": "Minimum Valid Hours",
-          "excluded_start_hour": "First excluded hour (0–23)",
-          "excluded_end_hour": "Last excluded hour (0–23)"
+          "excluded_start_hour": "First hour to exclude (00–23)",
+          "excluded_end_hour": "Last hour to exclude (00–23, inclusive)"
         }
       }
     }
