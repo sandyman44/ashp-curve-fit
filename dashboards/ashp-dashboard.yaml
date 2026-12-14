@@ -1,0 +1,454 @@
+type: masonry
+path: test2
+title: ASHP Load Prediction
+cards:
+  - type: markdown
+    title: Predicted Load by Temperature (-4°C to +10°C)
+    content: >
+      {% set curve = 'sensor.hourly_kwh_curve_prediction' %} {% set model =
+      state_attr(curve, 'model_type') | default('linear') %} {% set lin =
+      state_attr(curve, 'linear') or {} %} {% set quad = state_attr(curve,
+      'quadratic') or {} %} {% set m = (lin.get('slope') if lin.get('slope') is
+      not none else state_attr(curve, 'linear_slope')) | float(0) %} {% set d =
+      (lin.get('intercept') if lin.get('intercept') is not none else
+      state_attr(curve, 'linear_intercept')) | float(0) %} {% set a =
+      (quad.get('a') if quad.get('a') is not none else state_attr(curve,
+      'quadratic_a')) | float(0) %} {% set b = (quad.get('b') if quad.get('b')
+      is not none else state_attr(curve, 'quadratic_b')) | float(0) %} {% set c
+      = (quad.get('c') if quad.get('c') is not none else state_attr(curve,
+      'quadratic_c')) | float(0) %} {% set ns = namespace(md='| Temp | Pred kWh
+      |\n| :---: | ---: |') %} {% for t in range(-6, 11, 2) %} {% if model ==
+      'quadratic' -%} {% set kwh = ([0.0, a * (t ** 2) + b * t + c] | max) |
+      round(3) %} {%- else -%} {% set kwh = ([0.0, m * t + d] | max) | round(3)
+      %} {%- endif %} {% set ns.md = ns.md ~ '\n| ' ~ (t | string) ~ '°C | ' ~
+      (kwh | string) ~ ' |' %} {% endfor %} {{ ns.md }}
+  - type: markdown
+    title: Long-Term Curve Health
+    content: >
+      {% set s = 'sensor.hourly_kwh_curve_prediction' %} {% set hours =
+      state_attr(s, 'sample_hours') | int(0) %} {% set m = state_attr(s,
+      'linear_slope') | float(0) %} {% set b = state_attr(s, 'linear_intercept')
+      | float(0) %} {% set r2_lin = state_attr(s, 'linear_r_squared') | float(0)
+      %} {% set r2_quad = state_attr(s, 'quadratic_r_squared') | float(0) %} {%
+      set gap = r2_quad - r2_lin %}
+
+      {% set fit_label = 'Strong fit' if r2_lin >= 0.65 else ('Fair / usable
+      fit' if r2_lin >= 0.45 else 'Weak fit') %} {% set curve_label = 'Linear is
+      plenty (tiny gain)' if gap < 0.03 else ('Consider quadratic (notable
+      gain)' if gap >= 0.05 else 'Borderline gain') %} {% set slope_label =
+      'Normal (drops as temp rises)' if m < 0 else 'Check data (not negative)'
+      %}
+
+      **Model:** {{ state_attr(s, 'model_type') | default('linear') | capitalize
+      }} | **Samples:** {{ hours }} hrs<br> **Formula:** kWh = {{ '%.4f' |
+      format(m) }}×T {{ '%+.4f' | format(b) }}<br> **Linear R²:** {{ '%.3f' |
+      format(r2_lin) }} — *{{ fit_label }}*<br> **Quad R²:** {{ '%.3f' |
+      format(r2_quad) }} (diff {{ '%+.4f' | format(gap) }}) — *{{ curve_label
+      }}*<br> **Slope check:** *{{ slope_label }}*
+
+      **Quick cheat sheet:**<br> • **R²:** 0.65+ strong · 0.45–0.64 fair ·
+      &lt;0.40 weak<br> • **Quad diff:** &lt;+0.0300 keep linear · +0.0500+
+      check curve<br> • **Slope:** negative = heating load falls as it warms up
+  - type: custom:plotly-graph
+    title: ASHP Energy vs. Outdoor Temperature (Best Fit)
+    raw_plotly_config: true
+    ha_theme: true
+    fn: |
+      $fn(({ hass, vars }) => {
+        const a = hass.states["sensor.hourly_kwh_curve_prediction"]?.attributes || {};
+        const pts = Array.isArray(a.recent_paired_hours) ? a.recent_paired_hours : [];
+
+        const sx = [];
+        const sy = [];
+        for (const p of pts) {
+          const t = Number(p.outdoor_temp_c);
+          const k = Number(p.hourly_kwh);
+          if (!Number.isNaN(t) && !Number.isNaN(k)) {
+            sx.push(t);
+            sy.push(k);
+          }
+        }
+
+        let evalFn = null;
+        if (a.model_type === "quadratic" && a.quadratic_a != null) {
+          const qa = Number(a.quadratic_a);
+          const qb = Number(a.quadratic_b);
+          const qc = Number(a.quadratic_c);
+          evalFn = (t) => Math.max(0, qa * t * t + qb * t + qc);
+        } else if (a.linear_slope != null) {
+          const m = Number(a.linear_slope);
+          const b = Number(a.linear_intercept);
+          evalFn = (t) => Math.max(0, m * t + b);
+        }
+
+        const fx = [];
+        const fy = [];
+        if (evalFn) {
+          const minT = sx.length ? Math.floor(Math.min(...sx)) : 0;
+          const maxT = sx.length ? Math.ceil(Math.max(...sx)) : 15;
+          for (let t = minT; t <= maxT; t += 0.5) {
+            fx.push(Number(t.toFixed(1)));
+            fy.push(Number(evalFn(t).toFixed(3)));
+          }
+        }
+
+        vars.sx = sx;
+        vars.sy = sy;
+        vars.fx = fx;
+        vars.fy = fy;
+      })
+    layout:
+      height: 360
+      xaxis:
+        title:
+          text: Outdoor Temperature (°C)
+        type: linear
+      yaxis:
+        title:
+          text: Hourly Energy (kWh)
+        type: linear
+        rangemode: tozero
+    entities:
+      - entity: ''
+        name: Historical Data
+        type: scatter
+        mode: markers
+        marker:
+          size: 6
+          opacity: 0.55
+          color: '#2196f3'
+        x: $fn(({ vars }) => vars.sx || [])
+        'y': $fn(({ vars }) => vars.sy || [])
+      - entity: ''
+        name: Best Fit
+        type: scatter
+        mode: lines
+        line:
+          color: '#ff9800'
+          width: 3
+        x: $fn(({ vars }) => vars.fx || [])
+        'y': $fn(({ vars }) => vars.fy || [])
+  - type: markdown
+    title: ASHP Fitted Curve & Next 24h Forecast
+    content: >
+      {% set curve = 'sensor.hourly_kwh_curve_prediction' %} {% set model =
+      state_attr(curve, 'model_type') | default('linear') %} {% set lin =
+      state_attr(curve, 'linear') or {} %} {% set quad = state_attr(curve,
+      'quadratic') or {} %} {% set m = lin.get('slope', state_attr(curve,
+      'linear_slope')) | float(0) %} {% set d = lin.get('intercept',
+      state_attr(curve, 'linear_intercept')) | float(0) %} {% set a =
+      quad.get('a', state_attr(curve, 'quadratic_a')) | float(0) %} {% set b =
+      quad.get('b', state_attr(curve, 'quadratic_b')) | float(0) %} {% set c =
+      quad.get('c', state_attr(curve, 'quadratic_c')) | float(0) %}
+
+      **Model:** {{ model | capitalize }} | **24h Total:** **{{
+      states('sensor.ashp_predicted_load_48h') }} kWh**<br> {% if model ==
+      'quadratic' -%} **Curve:** kWh = {{ '%.5f' | format(a) }}×T² {{ '%+.4f' |
+      format(b) }}×T {{ '%+.4f' | format(c) }} {%- else -%} **Curve:** kWh = {{
+      '%.4f' | format(m) }}×T {{ '%+.4f' | format(d) }} {%- endif %}
+
+      {% set rows = state_attr('sensor.ashp_predicted_load_48h',
+      'hourly_predictions') | default([]) %} {% set ns = namespace(md='| Time |
+      Temp | Pred kWh |\n| :--- | :---: | ---: |') %} {% for row in rows %} {%
+      set t_str = as_timestamp(row.datetime) | timestamp_custom('%a %H:%M',
+      true) %} {% set ns.md = ns.md ~ '\n| ' ~ t_str ~ ' | ' ~ (row.temp_c |
+      string) ~ '°C | ' ~ (row.kwh | string) ~ ' |' %} {% endfor %} {{ ns.md }}
+  - type: custom:apexcharts-card
+    header:
+      show: true
+      title: Predbat 24h Hourly Load Forecast
+      show_states: false
+    graph_span: 24h
+    span:
+      start: hour
+    now:
+      show: true
+      label: Now
+    apex_config:
+      legend:
+        formatter: |
+          EVAL:function(seriesName) {
+            return seriesName;
+          }
+    yaxis:
+      - min: 0
+        decimals: 2
+        apex_config:
+          title:
+            text: Hourly kWh
+    series:
+      - entity: predbat.load_energy
+        name: House (LoadML) + ASHP (Forescast)
+        type: line
+        stroke_width: 2
+        color: '#ff9800'
+        data_generator: >
+          const res = entity.attributes.results;
+
+          if (!res) return [];
+
+          const entries = Object.entries(res).sort(([a], [b]) => new Date(a) -
+          new Date(b));
+
+          if (!entries.length) return [];
+
+
+          let add = 0;
+
+          let prevRaw = Number(entries[0][1]);
+
+          const hourEndCum = new Map();
+
+
+          for (const [ts, val] of entries) {
+            const raw = Number(val);
+            if (raw < prevRaw) add += prevRaw;
+            prevRaw = raw;
+            const cum = raw + add;
+
+            const d = new Date(ts);
+            d.setMinutes(0, 0, 0);
+            hourEndCum.set(d.getTime(), cum);
+          }
+
+
+          const now = new Date();
+
+          now.setMinutes(0, 0, 0);
+
+          const hours = Array.from(hourEndCum.keys()).sort((a, b) => a - b);
+
+          const out = [];
+
+
+          for (let i = 1; i < hours.length; i++) {
+            const hrMs = hours[i];
+            if (hrMs < now.getTime()) continue;
+            const kwh = hourEndCum.get(hrMs) - hourEndCum.get(hours[i - 1]);
+            out.push([hrMs, Number(Math.max(0, kwh).toFixed(3))]);
+          }
+
+          return out;
+      - entity: sensor.predbat_load_ml_forecast
+        name: House (LoadML)
+        type: area
+        stroke_width: 2
+        opacity: 0.25
+        color: '#2196f3'
+        data_generator: >
+          const res = entity.attributes.results;
+
+          if (!res) return [];
+
+          const entries = Object.entries(res).sort(([a], [b]) => new Date(a) -
+          new Date(b));
+
+          if (!entries.length) return [];
+
+
+          let add = 0;
+
+          let prevRaw = Number(entries[0][1]);
+
+          const hourEndCum = new Map();
+
+
+          for (const [ts, val] of entries) {
+            const raw = Number(val);
+            if (raw < prevRaw) add += prevRaw;
+            prevRaw = raw;
+            const cum = raw + add;
+
+            const d = new Date(ts);
+            d.setMinutes(0, 0, 0);
+            hourEndCum.set(d.getTime(), cum);
+          }
+
+
+          const now = new Date();
+
+          now.setMinutes(0, 0, 0);
+
+          const hours = Array.from(hourEndCum.keys()).sort((a, b) => a - b);
+
+          const out = [];
+
+
+          for (let i = 1; i < hours.length; i++) {
+            const hrMs = hours[i];
+            if (hrMs < now.getTime()) continue;
+            const kwh = hourEndCum.get(hrMs) - hourEndCum.get(hours[i - 1]);
+            out.push([hrMs, Number(Math.max(0, kwh).toFixed(3))]);
+          }
+
+          return out;
+      - entity: sensor.ashp_predicted_load_48h_cumulative
+        name: ASHP (Forecast)
+        type: line
+        stroke_width: 2
+        color: '#4caf50'
+        data_generator: >
+          const res = entity.attributes.results;
+
+          if (!res) return [];
+
+          const entries = Object.entries(res).sort(([a], [b]) => new Date(a) -
+          new Date(b));
+
+          if (!entries.length) return [];
+
+
+          let add = 0;
+
+          let prevRaw = Number(entries[0][1]);
+
+          const hourEndCum = new Map();
+
+
+          for (const [ts, val] of entries) {
+            const raw = Number(val);
+            if (raw < prevRaw) add += prevRaw;
+            prevRaw = raw;
+            const cum = raw + add;
+
+            const d = new Date(ts);
+            d.setMinutes(0, 0, 0);
+            hourEndCum.set(d.getTime(), cum);
+          }
+
+
+          const now = new Date();
+
+          now.setMinutes(0, 0, 0);
+
+          const hours = Array.from(hourEndCum.keys()).sort((a, b) => a - b);
+
+          const out = [];
+
+
+          for (let i = 1; i < hours.length; i++) {
+            const hrMs = hours[i];
+            if (hrMs < now.getTime()) continue;
+            const kwh = hourEndCum.get(hrMs) - hourEndCum.get(hours[i - 1]);
+            out.push([hrMs, Number(Math.max(0, kwh).toFixed(3))]);
+          }
+
+          return out;
+  - type: custom:apexcharts-card
+    header:
+      show: true
+      title: Predbat 24h Cumulative Load Forecast
+      show_states: false
+    graph_span: 24h
+    span:
+      start: hour
+    now:
+      show: true
+      label: Now
+    apex_config:
+      legend:
+        formatter: |
+          EVAL:function(seriesName) {
+            return seriesName;
+          }
+    yaxis:
+      - min: 0
+        decimals: 2
+        apex_config:
+          title:
+            text: Cumulative kWh
+    series:
+      - entity: predbat.load_energy
+        name: House + ASHP
+        type: line
+        stroke_width: 2
+        color: '#ff9800'
+        data_generator: >
+          const res = entity.attributes.results;
+
+          if (!res) return [];
+
+          const now = new Date();
+
+          now.setMinutes(0, 0, 0);
+
+          const entries = Object.entries(res).filter(([ts]) => new Date(ts) >=
+          now);
+
+          if (!entries.length) return [];
+
+          let base = Number(entries[0][1]);
+
+          let add = 0;
+
+          let prev = base;
+
+          return entries.map(([ts, val], i) => {
+            const v = Number(val);
+            if (i > 0 && v < prev) add += prev;
+            prev = v;
+            return [new Date(ts).getTime(), Number((v + add - base).toFixed(3))];
+          });
+      - entity: sensor.predbat_load_ml_forecast
+        name: House (LoadML)
+        type: area
+        stroke_width: 2
+        opacity: 0.25
+        color: '#2196f3'
+        data_generator: >
+          const res = entity.attributes.results;
+
+          if (!res) return [];
+
+          const now = new Date();
+
+          now.setMinutes(0, 0, 0);
+
+          const entries = Object.entries(res).filter(([ts]) => new Date(ts) >=
+          now);
+
+          if (!entries.length) return [];
+
+          let base = Number(entries[0][1]);
+
+          let add = 0;
+
+          let prev = base;
+
+          return entries.map(([ts, val], i) => {
+            const v = Number(val);
+            if (i > 0 && v < prev) add += prev;
+            prev = v;
+            return [new Date(ts).getTime(), Number((v + add - base).toFixed(3))];
+          });
+      - entity: sensor.ashp_predicted_load_48h_cumulative
+        name: ASHP (Forecast)
+        type: line
+        stroke_width: 2
+        color: '#4caf50'
+        data_generator: >
+          const res = entity.attributes.results;
+
+          if (!res) return [];
+
+          const now = new Date();
+
+          now.setMinutes(0, 0, 0);
+
+          const entries = Object.entries(res).filter(([ts]) => new Date(ts) >=
+          now);
+
+          if (!entries.length) return [];
+
+          let base = Number(entries[0][1]);
+
+          let add = 0;
+
+          let prev = base;
+
+          return entries.map(([ts, val], i) => {
+            const v = Number(val);
+            if (i > 0 && v < prev) add += prev;
+            prev = v;
+            return [new Date(ts).getTime(), Number((v + add - base).toFixed(3))];
+          });
