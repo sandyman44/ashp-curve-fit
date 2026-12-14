@@ -1,0 +1,10 @@
+{
+  "domain": "ashp_curve_fit",
+  "name": "ASHP Daily Curve Fit",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["recorder"],
+  "integration_type": "hub",
+  "iot_class": "calculated",
+  "version": "0.1.0"
+}

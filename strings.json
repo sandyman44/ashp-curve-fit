@@ -1,0 +1,16 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "ASHP Daily Curve Fit",
+        "description": "Configure the daily heat pump kWh utility meter and outdoor temperature sensor.",
+        "data": {
+          "energy_entity": "Daily kWh Utility Meter",
+          "temp_entity": "Outdoor Temperature Sensor",
+          "lookback_days": "History Lookback (Days)",
+          "min_samples": "Minimum Valid Hours"
+        }
+      }
+    }
+  }
+}
