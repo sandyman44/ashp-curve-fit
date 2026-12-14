@@ -32,5 +32,6 @@ and reload... should get a new integration.
 3. reload HA and predbat
 
 # Also
-- dashboards/ashp-dashboard.yaml for example HA dashboard to visually show what its calculating and doing
+- dashboards/ashp-dashboard.yaml for example HA dashboard to visually show what its calculating and doing: see screenshot
 
+<img width="1411" height="794" alt="image" src="https://github.com/user-attachments/assets/594ce871-0bc4-4818-bfa7-19bc50644db0" />
